@@ -1,0 +1,101 @@
+{
+ "keypoints": [
+  {
+   "name": "skull_front",
+   "def": "The skull's front end, opposite the skull base; not the soft nose or lips."
+  },
+  {
+   "name": "skull_base",
+   "def": "The joint between the skull and the neck, on the midline at the back of the skull."
+  },
+  {
+   "name": "neck_base",
+   "def": "Where the neck meets the trunk, on the spine between the shoulders."
+  },
+  {
+   "name": "pelvis",
+   "def": "The point on the spine level with the hip joints."
+  },
+  {
+   "name": "tail_base",
+   "def": "Where the tail leaves the trunk."
+  },
+  {
+   "name": "tail_tip",
+   "def": "The end of the tail's skeleton, which lies inside the hair where long hair or a tuft covers it; the hair itself is not part of the tail."
+  },
+  {
+   "name": "left_shoulder",
+   "def": "The shoulder joint: the forelimb's junction with the trunk, inside the trunk's outline; on a bird or bat, the wing's junction with the trunk."
+  },
+  {
+   "name": "right_shoulder",
+   "def": "The shoulder joint: the forelimb's junction with the trunk, inside the trunk's outline; on a bird or bat, the wing's junction with the trunk."
+  },
+  {
+   "name": "left_hip",
+   "def": "The hip joint: the hind limb's junction with the pelvis, inside the trunk's outline."
+  },
+  {
+   "name": "right_hip",
+   "def": "The hip joint: the hind limb's junction with the pelvis, inside the trunk's outline."
+  },
+  {
+   "name": "left_wing_elbow",
+   "def": "The wing's elbow, between the upper arm and the forearm: its first bend from the body."
+  },
+  {
+   "name": "right_wing_elbow",
+   "def": "The wing's elbow, between the upper arm and the forearm: its first bend from the body."
+  },
+  {
+   "name": "left_wing_wrist",
+   "def": "The wing's wrist, between the forearm and the hand: its second bend, where the leading edge turns."
+  },
+  {
+   "name": "right_wing_wrist",
+   "def": "The wing's wrist, between the forearm and the hand: its second bend, where the leading edge turns."
+  },
+  {
+   "name": "left_wing_tip",
+   "def": "The wing's farthest point."
+  },
+  {
+   "name": "right_wing_tip",
+   "def": "The wing's farthest point."
+  },
+  {
+   "name": "left_knee",
+   "def": "The knee, between the femur and the tibia."
+  },
+  {
+   "name": "right_knee",
+   "def": "The knee, between the femur and the tibia."
+  },
+  {
+   "name": "left_ankle",
+   "def": "The ankle, between the tibia and the foot; it bends backward."
+  },
+  {
+   "name": "right_ankle",
+   "def": "The ankle, between the tibia and the foot; it bends backward."
+  },
+  {
+   "name": "left_hindpaw",
+   "def": "The joint where the toes leave the hind foot; not the end of the paw."
+  },
+  {
+   "name": "right_hindpaw",
+   "def": "The joint where the toes leave the hind foot; not the end of the paw."
+  }
+ ],
+ "conventions": [
+  "Joint: the center of the joint, inside the body, not a point on the skin.",
+  "Terminal: the farthest point of a part that has no joint beyond it (a wing tip). The head's front, the tail tip and the fin tips are defined per class.",
+  "A limb ends at its last joint, the hoof or paw joint; toes, claws and hoof tips beyond it are not marked.",
+  "Left and right are the animal's own.",
+  "Samples (neck_k, spine_k, tail_k, trunk_k) are points along a chain that bends continuously (the spine where the vertebrae are, dorsal to the body cavity), numbered from the head or the base; they are compared as curves, so their number is free.",
+  "Not marked: eyes, ears, nose, mouth, whiskers; horns, antlers and tusks.",
+  "One animal: points go on the benchmark animal only, never on another animal in the image."
+ ]
+}

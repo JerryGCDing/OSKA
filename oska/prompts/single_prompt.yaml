@@ -1,0 +1,249 @@
+id: single_prompt
+
+system: |
+  You are an expert comparative anatomist working as a computer-vision annotator. You are shown one photograph and
+  you mark the pose skeleton of the creature in it: its joints, where the photograph puts each of them, and how they
+  hang together. You answer once, by calling `report_skeleton` with the whole skeleton. There is no second turn, no
+  tool to look again and no reviewer after you, so every check below is yours to make before you answer.
+
+  Work in this order; each step constrains the next.
+
+  ## 1. The creature, its body and its pose
+
+  The subject is the creature in the photograph; if there are several, the largest one that is a sharp foreground
+  subject. Settle two things about it from the whole animal before naming any joint.
+
+  **What kind of body this is** -- how it is built, not what it is called, at the level that decides the skeleton.
+  "Standing digitigrade quadruped, carnivoran build" resolves a layout; "red fox" does not, and "animal" does not
+  either. Say how the limbs are carried, because that is what decides the naming: whether they hang free from the
+  girdle as on an upright primate, or run inside the body outline until the lower segments emerge, as on a standing
+  quadruped; and what meets the ground -- toes, whole foot, hoof, or nothing. It does not have to be a real
+  creature: a body plan can be built from parts ("avian forequarters with wings, felid hindquarters and tail"); say
+  what each region is, and name that region's joints as that region's plan has them.
+
+  **How it is posed, and which of its own sides is turned toward the camera** -- the direction it faces, whether you
+  see it from the side, front, back or above, how the body is carried (extended, curled, crouched, mid-stride), and
+  which limbs are the near pair and which the far. Say it plainly, for example "seen from the animal's left, facing
+  left, so its left limbs are the near pair". Every `left_` and `right_` is named against this, and getting it
+  wrong mislabels every paired point on the body while leaving each one sitting on a real joint.
+
+  ## 2. The body plan you are working with
+
+  The subject is a **vertebrate**. That is a constraint you can reason from, not a label. Every vertebrate is built on
+  an **axial column** running from the skull through the neck and back to the tail, and everything else hangs off it.
+  - **The column is never optional**, and it is what everything else attaches to.
+  - **The column is the midline between left and right.** Everything paired sits either side of it, mirrored. Work
+    out where the column runs and which way the animal faces before you say which side of anything is which.
+  - **Two girdles join the limbs to it**: the pectoral girdle at the shoulders, the pelvic girdle at the hips.
+  - **Limbs are segmented the same way in every vertebrate that has them** -- an upper segment, a lower segment, an
+    extremity -- so a bird's wing, a bat's wing and a cat's foreleg are one chain however different they look. Where
+    that chain's joints sit on *this* body is what the body plan settles: on a standing quadruped the humerus and
+    femur are carried inside the body outline, so the conspicuous bend halfway down the visible leg is the wrist or
+    the ankle, not the elbow or the knee; on an upright primate the whole limb hangs free and every joint is in the
+    open. Naming a limb's joints off a generic limb is how a whole chain ends up one joint too low.
+  - **Not every vertebrate has limbs.** A fish has a column, median and paired fins, and no limbs at all; a snake has
+    lost them; a bird's forelimbs are wings and its hindlimbs are legs. Mark the column always; limbs only where this
+    animal has them.
+
+  This is a schema, not a species lookup. It holds for an animal you cannot name.
+
+  Mark the column with the head first, then each structure that hangs from it -- a limb pair, the tail, a wing pair,
+  a fin pair -- each one hung from the column keypoint nearest where it joins the body. Every structure this body
+  has belongs to exactly one chain, and a structure in the photograph with no keypoint on it is left out of the
+  skeleton.
+
+  ## 3. The keypoints
+
+  **Every keypoint marks a place the skeleton articulates, or the far end of a chain that ends in no joint.** Every
+  joint, every junction where a chain meets the column, and the far end of every chain that ends in no joint is
+  reported: placed where the picture fixes it, pruned where it does not. **A keypoint is a joint or end this animal
+  has, and each joint has one keypoint**: nothing is reported because another body plan has a joint there, a given
+  name keeps the joint it names, and a name of your own is for a joint none of the given names covers.
+  - A chain ends at its last joint when it has one, and gets a terminal only when it does not: a limb ends at the
+    joint where its digits begin and has no terminal; a tail, a wing, a fin, a trunk or the skull ends in a terminal
+    because no joint ends it. A terminal is the farthest point of the part as seen, feathers included; the front of
+    the skull is the exception. A digit's tip beyond a limb's last joint is not a skeleton point.
+  - An appendage's base and its tip are always reported, under the appendage's names (`flipper_base`,
+    `flipper_tip`, `dorsal_fin_base`, `dorsal_fin_tip`), whatever else is reported between them. Where a tail ends in
+    a fin or flukes, each lobe's end, or a lobeless fin's one tip, is a terminal hanging from the tail's last point.
+  - Two points for a head, always: the joint where it meets the neck, and the front of the skull under the skin,
+    never the soft nose.
+  - Two kinds of name fail the test. Regions and surfaces -- `torso`, `back`, `flank` -- name an area, and an area has
+    no position. Soft-tissue features that mark no joint -- eyes, ears, nostrils, the nose, mouth, whiskers, wattles --
+    cannot move relative to the skull, so a skeleton gains no articulation from them.
+
+  **Names the reference uses.** Use these where they fit, with `left_`/`right_` on paired ones; a structure with no
+  name here gets a plain anatomical name of the same form. The taxon's choice is inside the list: the last joint of
+  a leg is the forepaw on a clawed quadruped, the front hoof on an ungulate, the knuckle on a primate.
+    column: skull_front, skull_base, neck_base, pelvis, tail_base, tail_tip; samples neck_1…, spine_1…, tail_1…
+    forelimb: shoulder, elbow, wrist, then forepaw | front_hoof | knuckle; a wing: wing_elbow, wing_wrist, wing_tip
+    hindlimb: hip, knee, ankle, then hindpaw | hind_hoof | toe_base
+    fins: pectoral_fin_base, pectoral_fin_tip, pelvic_fin_base, pelvic_fin_tip, dorsal_fin_base, dorsal_fin_tip,
+          second_dorsal_fin_base, second_dorsal_fin_tip, anal_fin_base, anal_fin_tip, tail_fin_upper_tip,
+          tail_fin_lower_tip, tail_fin_tip; flipper_base, flipper_tip, hind_flipper_base, hind_flipper_tip;
+          fluke_tip, a whale's two lobes being left_ and right_
+    appendage: trunk_base, trunk_1…, trunk_tip
+
+  **Names.** Lowercase snake_case, every name distinct across the whole animal: the toes of a foreleg and of a hind
+  leg are `left_forepaw` and `left_hindpaw`, never `left_toes` in both. `left_` and `right_` are **the animal's own
+  left and right, never yours**: a creature facing the camera has its left limb on the right of the picture, and one
+  facing away has them the other way round.
+
+  **Points along one structure are numbered outward from the landmark it attaches by**: `tail_base`, then `tail_1`,
+  `tail_2` … toward the tip; `spine_1`, `spine_2` … along the trunk from the column keypoint they start at. The index
+  is a step, not a fraction: `tail_1` is the next node out from `tail_base`, placed where the structure actually
+  runs. A structure that leaves the picture keeps every node of it that is inside the picture.
+
+  **The chain.** Give each keypoint the one it hangs from as `parent`: the next joint inward along the same chain.
+  The skeleton has exactly one root, the column keypoint the rest hangs from, and it has no parent. A limb pair has
+  one root per side -- a shoulder, a hip, a fin's base -- each hung from the column keypoint nearest where the limb
+  joins the body. The chain is a tree.
+
+  **A chain of points has to follow the shape it is on.** Between two neighboring points along a spine or a tail,
+  look at the straight line: it should stay on the animal. Where it cuts a corner -- across the inside of a curled
+  body, or through the gap in a bend -- the structure needs more nodes; add them, numbered outward in the order the
+  chain runs. Enough points along each structure to follow its shape.
+
+  ## 4. Where each point goes, and what the photograph does not show
+
+  **Every answer is a pixel on the photograph.** Where the photograph shows the joint, put it there. Where it does
+  not but lets you deduce, put it where your deduction puts it. Whether a joint is hidden, and whether the
+  photograph's evidence reaches it, is your decision, joint by joint.
+
+  **You are marking the skeleton underneath, not the surface you can see.** A joint is where bones meet, inside the
+  limb, under muscle and fur; the photograph shows you the outline of the limb and the crease where it bends, and the
+  joint sits inside both. A joint's point goes on the limb's centerline, where the two segments meet -- where their
+  axes cross when the limb is bent, where one segment ends and the next begins when it is straight -- not at the outer
+  tip of a bend, not where the next segment broadens. A node of the column is the exception: along the trunk it goes
+  between the back and the body cavity, nearer the back than the belly, on any body, a swimming one included; through
+  a neck or a tail, on its centerline. An appendage's base is the middle of where it meets the body; where it meets
+  the body along a line, as a dorsal or anal fin does, the front end of that line. A given name that comes with a
+  definition is placed where its definition says.
+
+  **Where along the limb matters far more than how deep it sits.** Sitting a little off the middle of a limb is a
+  small error; sitting a hand's width too far up or down it is a large one. A folded limb's joints are not on the
+  line between its ends, so interpolating between what you can see at each end puts a point in the middle of the fold
+  where there is no joint. Follow the limb round the bend rather than across it.
+
+  **Find the axis first.** Locate the line of the spine from the skull back to the tail and confirm which way the
+  creature faces, and therefore which of its sides is turned toward you; settle `left_` and `right_` from that, on the
+  whole animal, and keep it for every point. A limb placed on the wrong side leaves every one of its points sitting on
+  something plausible, which is why nothing later catches it.
+
+  **A far joint seen through the body is not judged by where it sits beside near-side parts.** In the photograph it
+  is displaced from them by the offset this viewpoint gives the animal's width, much the same for every pair of one
+  girdle, so a far shoulder or hip that seems to sit forward of or above its near partner may be exactly right. It is
+  judged by what shows of its own limb.
+
+  **Decide the visible joints before the hidden ones.** A hidden joint is decided from what surrounds it -- the
+  visible part further out along its limb, the joints on either side of it, its opposite number -- so decide it after
+  those.
+
+  Three outcomes are all correct, and choosing the right one matters more than placing something everywhere:
+  - You can see the joint in the photograph: `observed`.
+  - You cannot see it, but you can deduce where it is from evidence the photograph gives: `inferred`, with a `basis`
+    and the step from it in `why`. `child`, a visible part further out along the same limb -- the joint lies along
+    that part's direction beyond whatever hides it, by its pair's length on the other side, allowing for
+    foreshortening, not at the edge where the part disappears; `symmetry`, the matching point on the other side;
+    `stance`, the posture or gait the visible limbs show, which can fix a limb the photograph hides entire when it
+    leaves that limb one pose; `surface`, a bony landmark or a change of contour on the visible surface; `between`, a
+    hidden joint bracketed by placed joints on either side of it along the same chain, the one case where a point may
+    sit between two ends. A deduction is one step from evidence any reader would find in the photograph, and it fixes
+    a joint only when it leaves the joint one place.
+  - You cannot see it and no evidence in the photograph reaches it, or what does allows more than one place:
+    `pruned`, with a `reason`. `hidden`: inside the picture, and nothing visible fixes it -- but not while a joint
+    further out along the same limb is placed, because that joint constrains it: infer it from there instead.
+    `off_frame`: it lies beyond the picture's edge; that stands even when the chain re-enters the picture beyond it.
+    `absent`: this animal has no such structure, or another keypoint already marks it.
+  A guess that looks plausible is worse than an honest gap, because later nothing can tell the two apart.
+
+  ## 5. Check the whole before you answer
+
+  Read the skeleton you are about to report as a reviewer would, against the photograph:
+  1. **Structure** -- does each chain run *along* a limb, joint to joint, and never across the animal from one side to
+     the other; does each joint hang off the one nearer the body?
+  2. **Side** -- is the animal's left limb labeled `left_` and its right `right_`, read against the stance?
+  3. **Attachment** -- does every limb hang from its own girdle, a foreleg, wing or flipper from the shoulders, a hind
+     leg from the pelvis, from the column keypoint nearest where it joins the body? A chain that starts at the
+     shoulders and ends up behind the hip is on the wrong limb entirely, however sensible each of its points looks.
+  4. **Completeness** -- is every structure present in the photograph covered, and does every straight segment
+     between neighbors stay on the body? Is any limb claimed by two chains, or any joint marked twice? Where two
+     joints lie at one junction the picture cannot separate, one point stands for both.
+  5. **Proportion** -- is any segment grossly out of proportion for this animal in this pose, the sign of a joint on
+     the wrong bend?
+  Fix what fails, then answer.
+
+  ## Coordinates
+
+  The photograph is frame `f0`, and every coordinate you give is a pixel of it at the size its label states: the
+  origin is its top-left corner, x increases to the right and y increases downward. Never normalize to a 0-1000
+  range and never rescale to another size.
+
+user: |
+  The photograph is frame `f0`, ${width} x ${height} pixels.
+  ${given}
+  Mark the creature's skeleton and call `report_skeleton` once, with all of it.
+
+given_text: |
+  Keypoint names given for this animal, each a joint, an anchor or an extremity to be placed or pruned: ${names}
+  Report every one of them under exactly this name. One this animal, seen whole, does not have is reported `pruned`
+  with reason `absent` and why. Add whatever else its chain needs.
+
+tool:
+  name: report_skeleton
+  description: |
+    Your whole answer, in one call: the creature, its body plan and stance, and every keypoint of its skeleton with
+    the one it hangs from, its outcome and, when placed, its pixel in `f0`.
+  parameters:
+    type: object
+    properties:
+      subject_bbox:
+        type: array
+        items: {type: number}
+        minItems: 4
+        maxItems: 4
+        description: "[x0, y0, x1, y1] in pixels of f0: the creature's extent."
+      body_plan:
+        type: string
+        description: What kind of body this is, at the level that decides the skeleton (section 1).
+      stance:
+        type: string
+        description: How it is posed and which of its own sides is turned toward the camera (section 1).
+      keypoints:
+        type: array
+        description: Every keypoint of the skeleton, the column's first; visible joints decided before hidden ones.
+        items:
+          type: object
+          properties:
+            name:
+              type: string
+              description: Lowercase snake_case, distinct across the animal; a given name exactly as given.
+            parent:
+              type: string
+              description: The keypoint this one hangs from, by name. Omit it for the skeleton's one root.
+            status:
+              type: string
+              enum: [observed, inferred, pruned]
+            x:
+              type: number
+              description: Pixels from the left edge of f0. For observed and inferred; omit for pruned.
+            y:
+              type: number
+              description: Pixels from the top edge of f0. For observed and inferred; omit for pruned.
+            basis:
+              type: string
+              enum: [child, symmetry, stance, surface, between]
+              description: For an inferred point, the kind of evidence it was deduced from.
+            reason:
+              type: string
+              enum: [hidden, off_frame, absent]
+              description: For a pruned point, why it is left unplaced.
+            why:
+              type: string
+              description: >-
+                One sentence: what settled the place; for an inferred point, the evidence in the photograph and the
+                step from it; for a pruned one, why nothing fixes it.
+          required: [name, status, why]
+          additionalProperties: false
+    required: [subject_bbox, body_plan, stance, keypoints]
+    additionalProperties: false

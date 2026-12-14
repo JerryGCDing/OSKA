@@ -1,0 +1,13 @@
+# The agent environment (Python 3.12), at the versions tested.
+# The SAM 3 and SAM 3D Objects environments are separate: see README.md, "Installation".
+litellm==1.95.0
+openai==2.53.0
+numpy==2.5.2
+pillow==12.3.0
+pyyaml==6.0.3
+scipy==1.18.0
+trimesh==5.0.0
+rtree==1.4.1
+networkx==3.6.1
+scikit-image==0.26.0
+imageio-ffmpeg==0.6.0   # encodes oska.video films when ffmpeg is not on PATH

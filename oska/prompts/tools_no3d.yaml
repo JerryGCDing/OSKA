@@ -1,0 +1,695 @@
+id: tools_no3d
+
+frame_note: |
+  Every image you are shown belongs to a frame, identified by a frame id. `f0` is the
+  original image. Each tool call that returns an image returns a **new** frame with a new id,
+  and tells you that id and the frame's pixel dimensions.
+
+  One call per turn, with one exception: `describe_target` and the `pick` it precedes, for
+  the same keypoint in the same frame, may be made together in one turn, and the pick runs
+  after the describe. A frame id does not exist until its call has run, so to zoom the result
+  of a crop, or work on the result of an adjust, make the first call and use its id on your
+  next turn. Any other calls that arrive together beyond the first are returned unrun, to be made
+  on the turns that follow.
+
+  Coordinates are always in the pixels of one specific frame. The origin is that frame's
+  top-left corner, x increases to the right, and y increases downward.
+
+  When you give a position — including every position you pick a keypoint at — express it in
+  whichever frame you read it from and name that frame in the same call. Never convert
+  coordinates between frames yourself, never rescale them to another frame's size, and never
+  normalize them to a 0-1000 range: the conversion back to the original image is done for
+  you, and doing it by hand is the single easiest way to put a point in the wrong place.
+
+tools:
+
+  - name: crop
+    description: |
+      Cut a rectangular region out of an image you have already been shown, so you can
+      consider one part of the subject on its own.
+
+      Cropping only narrows the field of view -- it does not magnify anything. If your aim is
+      to resolve fine detail, follow this with `zoom` on the frame it returns.
+
+      Returns a new frame: a new frame id, the region's pixel dimensions, and the image. The
+      requested box is clamped to the source frame's bounds, so a box that runs off the edge
+      yields the part that exists rather than an error. Check the returned dimensions to see
+      what you actually got.
+    parameters:
+      type: object
+      properties:
+        frame_id:
+          type: string
+          description: >-
+            The frame to cut from. Use `f0` for the original image, or the id of any frame a
+            previous tool call returned.
+        bbox:
+          type: array
+          items: {type: number}
+          minItems: 4
+          maxItems: 4
+          description: >-
+            [x0, y0, x1, y1] in the pixel coordinates of `frame_id` itself -- not of the
+            original image, and not of any other frame you have seen. (x0, y0) is the
+            top-left corner of the region and (x1, y1) the bottom-right.
+      required: [frame_id, bbox]
+      additionalProperties: false
+
+  - name: zoom
+    description: |
+      Resample a frame to a different size, to make its detail legible.
+
+      Enlarging a small crop is the main use of this tool and is worth doing. No new
+      information is added by enlarging, but a small region blown up is far easier to resolve
+      than the same region at its original size, so a part that was ambiguous can become
+      clear.
+
+      Returns a new frame with its own id and dimensions. Positions you read off it are in
+      its coordinates; you do not need to relate them to any other frame.
+    parameters:
+      type: object
+      properties:
+        frame_id:
+          type: string
+          description: The frame to resample.
+        size:
+          description: >-
+            Either a single number -- the length of the longer side, with the aspect ratio
+            preserved, which is normally what you want -- or [width, height] to set both
+            explicitly. Note that an explicit pair whose ratio differs from the source will
+            stretch the subject and distort its proportions. Capped at 1536 on the longer
+            side; a larger request is scaled down proportionally rather than refused.
+          oneOf:
+            - type: number
+            - type: array
+              items: {type: number}
+              minItems: 2
+              maxItems: 2
+      required: [frame_id, size]
+      additionalProperties: false
+
+  - name: adjust
+    description: |
+      Lighten a frame or stretch its tones, when a region is lost in shadow.
+
+      Use it when part of the subject is too dark or too flat to make out — a limb shaded by
+      the body, dark fur against dark ground, structures you can tell are there but cannot
+      separate. It is for reading a region you could not otherwise read, not for improving an
+      image that is already legible.
+
+      Geometry is untouched. A coordinate read off the result means exactly what it meant on
+      the frame you adjusted, so you can pick from it directly.
+
+      Work on from the frame this returns. Adjusting is worth a turn only if what you do next
+      uses the result — if you need it larger as well, `zoom` the frame this returns rather
+      than the one you adjusted, and pick from the adjusted view rather than going back to
+      the shadowed one you could not read.
+
+      It recovers only what the camera captured. A region crushed to solid black holds nothing
+      to bring back, and brightening it produces noise that can look like structure — if the
+      result is grainy and vague, trust the shadow rather than the grain.
+
+      Try `autocontrast: true` first; it usually does more than brightness alone. Values for
+      `brightness` and `contrast` are multipliers where 1.0 changes nothing, and useful
+      settings are rarely beyond about 2.0.
+    parameters:
+      type: object
+      properties:
+        frame_id:
+          type: string
+          description: The frame to adjust.
+        autocontrast:
+          type: boolean
+          description: >-
+            Stretch the tonal range so the darkest pixels become black and the lightest white.
+            Usually the most effective single option for a shadowed region.
+        brightness:
+          type: number
+          description: Multiplier, 1.0 leaves it unchanged. Range 0.2 to 4.0.
+        contrast:
+          type: number
+          description: Multiplier, 1.0 leaves it unchanged. Range 0.2 to 4.0.
+      required: [frame_id]
+      additionalProperties: false
+
+  - name: overlay_state
+    description: |
+      Draw the keypoints placed so far onto a frame of the photograph, to check them against
+      the subject's body.
+
+      A **filled** dot is a point recorded as observed. A **hollow** dot is one recorded as
+      inferred. Each dot is labeled with its keypoint id.
+
+      Points that fall outside the frame you name are not drawn, so overlay onto a wide frame
+      to review the whole subject, or onto a zoomed crop to scrutinize one part.
+
+      Use this to judge placement: which points sit off the joint they are meant to mark, and
+      in which direction. Do not read coordinates off the result and report them back -- the
+      positions are already known, and what is wanted from you is the judgment.
+    parameters:
+      type: object
+      properties:
+        frame_id:
+          type: string
+          description: The frame to draw the current keypoints onto.
+      required: [frame_id]
+      additionalProperties: false
+
+  - name: refine_region
+    description: |
+      Correct the working region you have been given, when it does not actually contain the
+      thing you are working on.
+
+      The region was estimated from the whole photograph and is often a little wrong: a tail
+      or a paw clipped off at the edge, or a neighboring branch and a second animal swept in.
+      You are fixing it here, at planning, because it is inherited by every part worked after
+      you and by everyone who reviews them — a region that cuts off part of the subject hides
+      that part from all of it. It can also produce a plainly false conclusion: a part that is
+      inside the photograph but outside the region looks unreachable, and gets recorded as
+      impossible to locate when it is sitting there in the picture.
+
+      Use it when you can see that the region clips the creature, or that it takes in a large
+      amount that is not the creature. Leave it alone otherwise; it does not have to be tight,
+      only honest.
+
+      **Seeing *that* a region is short and knowing *what* it cut off are different.** A view
+      of the region can tell you the first: biological structures do not end in straight lines,
+      so a limb whose silhouette stops at the boundary, or a leg with no paw on the end of it,
+      is visibly incomplete from inside the crop. Knowing how far to extend it is what needs
+      margin — so once you suspect the region is short, judge the new edges from a wider view:
+      crop wider than the region and zoom in on the boundary, then give the corrected box. What
+      comes back is that view, the new region with margin around it, enlarged.
+
+      This changes what is looked at, never what is allowed. Keypoints are bounded by the
+      photograph, not by this region, so a point outside it is not refused — it simply means
+      the region is wrong.
+    parameters:
+      type: object
+      properties:
+        frame_id:
+          type: string
+          description: The frame whose pixels `bbox` is in.
+        bbox:
+          type: array
+          items: {type: number}
+          minItems: 4
+          maxItems: 4
+          description: >-
+            [x0, y0, x1, y1] in the pixel coordinates of `frame_id`, as the corrected region.
+            Clamped to the photograph, so a box running off the edge keeps the part that
+            exists.
+        why:
+          type: string
+          description: >-
+            What is wrong with the region as it stands — what it cuts off, or what it takes in
+            that is not the subject.
+      required: [frame_id, bbox, why]
+      additionalProperties: false
+
+  - name: plan_skeleton
+    description: |
+      Decide the layout at the level the whole animal can settle: what kind of body this is,
+      how it is posed, and which **parts** it is worked in, in order. No keypoints — each part names its own joints once it is
+      worked and has looked at itself up close, with `declare_keypoints`. From here you can
+      see what the body is and which parts the photograph contains; you cannot count the
+      vertebrae a curved back needs, tell which bend of a folded leg is which, or judge what is
+      hidden behind the body, and a list written from here would be guessed.
+
+      ## The body plan you are working with
+
+      The subject is a **vertebrate**. That is a constraint you can reason from, not a label.
+      Every vertebrate is built on an **axial column** running from the skull through the neck
+      and back to the tail, and everything else hangs off it.
+
+      - **The column is never optional.** It is what makes the animal a vertebrate, so it is
+        always a part, and it is the one everything else attaches to.
+      - **The column is the midline between left and right.** Everything paired sits either
+        side of it, mirrored.
+        Work out where the column runs and which way the animal faces before you say which
+        side of anything is which.
+      - **Two girdles join the limbs to it**: the pectoral girdle at the shoulders, the pelvic
+        girdle at the hips. Those are the junctions every limb attaches through.
+      - **Limbs are segmented the same way in every vertebrate that has them** -- an upper
+        segment, a lower segment, an extremity -- so a bird's wing, a bat's wing and a cat's
+        foreleg are one chain however different they look. Where that
+        chain's joints sit on *this* body is what `body_plan` settles: an upright primate's
+        limb hangs free from the shoulder down, while a standing quadruped carries the upper
+        joints inside its body outline so that only the lower ones are out on the visible leg.
+        Settle which body you are looking at first; the parts name their joints against it.
+      - **Not every vertebrate has limbs.** A fish has a column, median and paired fins, and
+        no limbs at all; a snake has lost them; a bird's forelimbs are wings and its hindlimbs
+        are legs. Plan the column always; plan limbs only where this animal has them.
+
+      This is a schema, not a species lookup. It holds for an animal you cannot name, which is
+      the case this system exists for.
+
+      ## What a part is
+
+      A part is one piece of work with its own close look at the image and its own review, so
+      it is a chain a reviewer can judge: the column with the head, the tail, a limb pair.
+
+      - **Exactly one part is `axial`**: the column that everything else hangs from, the head
+        with it since it is one rigid piece worth two points at most and two points are not a
+        chain of their own. **List it first.** It is worked
+        first, and every branch part hangs its roots from keypoints it will have placed.
+      - **Every other part is a `branch`** off the column: a limb pair, the tail, a wing pair,
+        a fin pair. A branch's roots are the joints it hangs by; which column keypoint each
+        hangs from is decided when the branch is declared, with the placed column in view.
+      - **The parts partition the skeleton, and `covers` says how.** Every structure this body
+        has belongs to exactly one part, and each part says in one clause which structures are
+        its own — "the head and the column to where the tail begins", "the tail from where it
+        leaves the body to its tip", "both forelegs from shoulder to paw". Where the column ends and a branch begins
+        is yours to decide here — a tail may be the column's continuation or a part of its own
+        — but it is decided once, in `covers`, because every part is worked and reviewed
+        separately and each is handed this map: a part declares what it covers and nothing
+        else, and a structure another part covers is not a gap in it.
+      - **Put a left and right pair in the same part** — `forelimbs` holding both, not
+        `left_foreleg` and `right_foreleg` — whenever both sides are in the picture. Their
+        being together is what makes a swapped side detectable later. A part that would hold
+        only two or three points is not a chain to review; group it with what it hangs from.
+      - **Order the parts as they should be worked**: the axial part, then the branches,
+        those nearer the camera first.
+      - **Say what the photograph's edges contain**, in `extent`: whether the part is wholly
+        inside the photograph or cut off, and at which edge — "whole", "the tail leaves the
+        right edge", "the paws are below the bottom edge". Nothing about occlusion: whether a
+        joint is hidden behind the body is decided when it is placed, from the close view, and
+        a judgment of it made from here would only anchor that view. The part reads this
+        before declaring; its reviewer checks the declaration against the edges.
+
+      Use lowercase snake_case for part names; a side may be in a name (`left_wing`) when only
+      one side is in the picture.
+
+      Call this once, before anything is placed. If a reviewer sends the layout back, call it
+      again with the corrected parts; the second call replaces the first.
+    parameters:
+      type: object
+      properties:
+        parts:
+          type: array
+          description: >-
+            The body parts, in the order they should be worked: the axial part first.
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+                description: >-
+                  What this part is, in snake_case — `torso`, `tail`, `forelimbs`, `wings`.
+              kind:
+                type: string
+                enum: [axial, branch]
+                description: >-
+                  `axial` for the one column everything hangs from; `branch` for everything
+                  that hangs from it.
+              covers:
+                type: string
+                description: >-
+                  The structures this part is responsible for, in one clause; together the
+                  parts' `covers` account for every structure the body has, each once.
+              extent:
+                type: string
+                description: >-
+                  Whether this part lies wholly inside the photograph's edges, or is cut off and
+                  at which edge. Not whether it is occluded.
+              assigned:
+                type: array
+                items: {type: string}
+                description: >-
+                  Only when keypoint names were given for this run: the given names this part
+                  covers, each in exactly one part. The part declares them among its keypoints
+                  under these exact names.
+            required: [name, kind, covers, extent]
+            additionalProperties: false
+        rationale:
+          type: string
+          description: >-
+            Why this layout suits this creature in this stance — why these parts, in this
+            order.
+        body_plan:
+          type: string
+          description: >-
+            What kind of body this is, **at the level that decides the skeleton** -- not the
+            species. "Standing digitigrade quadruped, carnivoran build" resolves a layout;
+            "red fox" does not, and "animal" does not either. Be exactly as specific as it
+            takes to settle where the joints are and what they are called, and no more: if
+            naming the order or the family changes nothing about the layout, leave it out.
+
+            Say how the limbs are carried, because that is the part that decides the naming:
+            whether they hang free from the girdle as on an upright primate, or run inside
+            the body outline until the lower segments emerge, as on a standing quadruped;
+            and what meets the ground -- toes, whole foot, hoof, or nothing.
+
+            **It does not have to be a real creature.** A body plan can be built from parts:
+            "avian forequarters with wings, felid hindquarters and tail", "human trunk on an
+            equine body", "serpentine with no limbs". Say what each region is, and name that
+            region's joints as that region's plan has them.
+        stance:
+          type: string
+          description: >-
+            How this creature is posed, and **which of its own sides is turned toward the
+            camera**. Two or three sentences: the direction it faces, whether you are seeing
+            it from the side, front, back or above, how the body is carried — extended,
+            curled, crouched, mid-stride — and which limbs are the near ones and which the
+            far. Say plainly, for example, "seen from the animal's left, facing left, so its
+            left limbs are the near pair".
+
+            This is not a restatement of the rationale. It is a separate finding, and it is
+            the one thing here that every later step is handed: each body part is worked in a
+            crop close enough to resolve a joint, which is far too close to show which way the
+            animal is facing. You are looking at the whole creature and they are not, so the
+            orientation has to be settled here or it cannot be settled at all. Getting it
+            wrong mislabels every paired point on the body while leaving each one sitting on
+            a real joint.
+        rejected:
+          type: array
+          description: >-
+            Only when keypoint names were given: those this animal, seen whole, does not have,
+            each with why. Every given name is assigned to one part or rejected here; a rejected
+            name is recorded as absent, not placed and not pruned.
+          items:
+            type: object
+            properties:
+              name: {type: string}
+              why: {type: string}
+            required: [name, why]
+            additionalProperties: false
+      required: [parts, rationale, stance, body_plan]
+      additionalProperties: false
+
+  - name: declare_keypoints
+    description: |
+      Name the keypoints of the part you are working, after looking at it and before placing
+      any of them. Your part arrives with none: the plan settled which parts this body has and
+      what of yours the photograph shows; which joints and bony ends your part has is yours to
+      decide from the close view.
+
+      **Every keypoint marks a place the skeleton articulates, or the far end of a chain that
+      ends in no joint.** Every joint, every junction where a chain meets the column, and the
+      far end of every chain that ends in no joint is declared: placed where the picture fixes
+      it, pruned where it does not. Nothing that articulates is left undeclared. **A keypoint is
+      a joint or end this animal has, and each joint has one keypoint**: nothing is declared because
+      another body plan has a joint there, a given name keeps the joint it names, and a name of
+      your own is for a joint none of the given or declared names covers. A chain ends
+      at its last joint when it has one, and gets a terminal only when it does not: a limb ends
+      at the joint where its digits begin and has no terminal; a tail, a wing, a fin, a trunk or
+      the skull ends in a terminal because no joint ends it. A terminal is the farthest point
+      of the part as seen, feathers included; the front of the skull, below, is the exception. A digit's tip beyond a limb's last joint is not a skeleton point. An appendage's base
+      and its tip are always declared, under the appendage's names (`flipper_base`,
+      `flipper_tip`, `dorsal_fin_base`, `dorsal_fin_tip`), whatever else is declared between
+      them; a joint you judge real inside it may be declared too. Where a tail ends in a fin or
+      flukes, each lobe's end, or a lobeless fin's one tip, is a terminal hanging from the tail's
+      last point. Two kinds of name fail the test. Regions and surfaces — `torso`, `back`,
+      `flank` — name an area, and an area has no position. Soft-tissue features that mark no
+      joint — **eyes, ears, nostrils, the nose, mouth, whiskers, wattles** — are pose-estimation
+      landmarks from a different task; they cannot move relative to the skull, so a skeleton
+      gains no articulation from them. Two points for a head, always: the joint where it meets
+      the neck, and the front of the skull under the skin, never the soft nose.
+
+      **Names the reference uses.** Use these where they fit, with `left_`/`right_` on paired
+      ones; a structure with no name here gets a plain anatomical name of the same form. The
+      taxon's choice is inside the list: the last joint of a leg is the forepaw on a clawed
+      quadruped, the front hoof on an ungulate, the knuckle on a primate.
+        column: skull_front, skull_base, neck_base, pelvis, tail_base, tail_tip; samples
+                neck_1…, spine_1…, tail_1…
+        forelimb: shoulder, elbow, wrist, then forepaw | front_hoof | knuckle; a wing:
+                wing_elbow, wing_wrist, wing_tip
+        hindlimb: hip, knee, ankle, then hindpaw | hind_hoof | toe_base
+        fins: pectoral_fin_base, pectoral_fin_tip, pelvic_fin_base, pelvic_fin_tip,
+                dorsal_fin_base, dorsal_fin_tip, second_dorsal_fin_base, second_dorsal_fin_tip,
+                anal_fin_base, anal_fin_tip, tail_fin_upper_tip, tail_fin_lower_tip, tail_fin_tip;
+                flipper_base, flipper_tip, hind_flipper_base,
+                hind_flipper_tip; fluke_tip, a whale's two lobes being left_ and right_
+        appendage: trunk_base, trunk_1…, trunk_tip
+      When the run gave you keypoint names and the plan assigned some to this part, this part's
+      first declaration carries every one of them under the given name exactly; a given joint
+      this animal turns out to lack is pruned with reason `absent`. A given name that comes with
+      a definition is placed where its definition says.
+
+      **Which joints a limb has is decided by the body plan you were given, not by a generic
+      limb.** On a standing quadruped the humerus and femur are carried inside the body
+      outline, so the conspicuous bend halfway down the visible leg is the wrist or the ankle,
+      not the elbow or the knee; on an upright primate the whole limb hangs free and every
+      joint is in the open. Name the joints as this body has them. Naming them off a generic
+      limb is how a whole chain ends up one joint too low.
+
+      ## Names
+
+      Lowercase snake_case, every name distinct **across the whole animal**: the toes of a
+      foreleg and of a hind leg are `left_forepaw` and `left_hindpaw`, never `left_toes` in
+      both. Paired parts take `left_` and `right_`, and **these are the animal's own left and
+      right, never yours**: a creature facing the camera has its left limb on the right of the
+      picture, and one facing away has them the other way round. Read which way it faces from
+      the whole animal and the stance you were given, and keep every name consistent with it —
+      a swap leaves every point on a real joint and is invisible one point at a time.
+
+      **Points along one structure are numbered outward from the landmark it attaches by**:
+      `tail_base`, then `tail_1`, `tail_2` … toward the tip; `spine_1`, `spine_2` … along the
+      trunk from the column keypoint they start at. That is how vertebrae are named, and it never runs out. **The index is a
+      step, not a fraction.** `tail_1` is the next node out from `tail_base`, placed where the
+      structure actually runs — not "a quarter of the way to the tip", which would need the far
+      end to be visible. A structure that leaves the picture keeps every node of it that is
+      inside the picture: declare nodes outward for as long as you can see the structure, and
+      call this again to add more, numbered on, if the shape turns out to need them.
+
+      ## The chain
+
+      Give each keypoint the name of the one it hangs from, as `parent` — the next joint
+      inward along the same chain, declared in this call or earlier for this part. A keypoint
+      with no parent is a **root**. The axial part has exactly one, in its first call: the
+      skeleton's root, the column keypoint the rest hangs from. A branch part's roots are the
+      joints it hangs by — a shoulder, a hip, a fin's base; a limb pair has one per side — and each hangs
+      from a keypoint of the parts before you: name it in `attaches_to`, which applies to
+      every root in the call, or give it as that root's `parent`. Choose the column keypoint
+      nearest where the branch joins the body, with the placed column in view. A root is never a
+      second keypoint on one the parts before you hold: where one already sits where your part
+      begins, your part's next joint hangs from it.
+
+      Later calls add keypoints to the same part, each with its `parent`. `reattach` moves a
+      keypoint to hang from another: a part's root to a keypoint of the parts before you, for
+      the case where a column node was added after the branch was hung; or any keypoint to
+      another keypoint of its own part, one declared in the same call included, to put a node
+      between two that are there or to hang a leaf under a node added beyond it. Nothing moves
+      by itself, and the chain stays a tree.
+
+      Declare what this part has on this body, seen or not. A joint you cannot see is declared
+      here and then placed `inferred` or pruned; that is a decision about visibility and is
+      made when you place. Aim for a chain a reviewer can judge: enough points along each
+      structure to follow its shape.
+
+      **Declare only what your part covers.** The plan divided the skeleton between the parts
+      and your opening message carries that map; a structure another part covers is declared
+      by that part when its turn comes, whether it has been worked yet or not.
+
+      The call returns the id assigned to each name; those ids are how you refer to keypoints
+      in every later call.
+    parameters:
+      type: object
+      properties:
+        part:
+          type: string
+          description: The part these keypoints belong to — the one you are working.
+        keypoints:
+          type: array
+          description: >-
+            The keypoints to declare, each with the one it hangs from. Omit only when the call
+            is a `reattach` alone.
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+                description: This keypoint's name, in the style described above.
+              parent:
+                type: string
+                description: >-
+                  The keypoint this one hangs from, moving inward along the chain — by name, or
+                  by id for one that already exists. Omit it for a root: the axial part's root,
+                  or a branch root that hangs from `attaches_to`.
+            required: [name]
+            additionalProperties: false
+        attaches_to:
+          type: string
+          description: >-
+            For a branch part: the placed keypoint, by id (`k4`) or name (`neck_base`), that
+            every root declared without a parent in this call hangs from. Leave it out for the
+            axial part, which hangs from nothing.
+        reattach:
+          type: array
+          description: >-
+            Keypoints to move: each names a keypoint and the one it should hang from instead --
+            a part's root to a keypoint of an earlier part, or any keypoint to another of its own
+            part, one declared in this call included.
+          items:
+            type: object
+            properties:
+              keypoint:
+                type: string
+                description: The keypoint to move, by id or name.
+              to:
+                type: string
+                description: The keypoint it hangs from now, by id or name.
+            required: [keypoint, to]
+            additionalProperties: false
+      required: [part]
+      additionalProperties: false
+
+  - name: prune_keypoint
+    description: |
+      Leave a keypoint unplaced, because nothing in the picture fixes where it is.
+
+      Hidden is not the same as unfixed, and not seeing a joint is not by itself the case for
+      pruning it. The test: where the photograph gives
+      evidence that reaches the point and allows one answer, place it `inferred` and name the
+      step. Prune when you have looked for such evidence and there is none, or what there is
+      allows more than one place. Guessing then is worse than declining, because a point put
+      somewhere plausible is indistinguishable, later, from one that was actually determined.
+
+      Prune also covers a part beyond the edge of the frame, which no evidence inside the
+      picture can reach; say so with `reason: off_frame`. `reason: hidden` is a joint inside
+      the picture that nothing visible fixes, and it is refused while a joint further out along
+      the same limb is placed, because that joint constrains it -- infer it from there instead.
+      An off-frame joint is not constrained by what re-enters the picture beyond it, so that
+      prune stands with its descendants placed, and the chain keeps the gap the picture has.
+
+      This is a legitimate outcome and is recorded as one. It is not the same as removing a
+      keypoint from the plan: the part exists, it simply could not be located. If a later
+      look does find it, place it. The third reason, `absent`, is the one case where the
+      part does not exist: a given name, or a joint the plan expected, that this animal turns
+      out not to have; it too stands only with nothing placed below it.
+    parameters:
+      type: object
+      properties:
+        keypoint_id:
+          type: string
+          description: >-
+            The keypoint to leave unplaced, by the id declare_keypoints gave it (`k7`) or by
+            its name.
+        why:
+          type: string
+          description: >-
+            What made it unlocatable — what is hiding it, and why nothing visible constrains
+            its position.
+        reason:
+          type: string
+          enum: [hidden, off_frame, absent]
+          description: >-
+            `absent`: this animal has no such structure, or another keypoint already marks it. `hidden`: inside the picture, and nothing visible fixes it. `off_frame`: it lies
+            beyond the picture's edge.
+      required: [keypoint_id, why, reason]
+      additionalProperties: false
+
+  - name: describe_target
+    description: |
+      Required before `pick`, for each keypoint and in the frame you will pick it from.
+      Describe what in that image fixes the keypoint's place, and where in the image it is, in
+      words. For a joint, that is the bend in the structure's outline or axis, or where one
+      segment ends and the next begins; for the end of a part, where `declare_keypoints` says it ends; for
+      a node along a chain, where the structure runs. Colors, markings, fur and feathers lie
+      on the surface: they can help you find your way to the place, but a change in them is
+      not evidence of a joint. Not what such a joint looks like in general: what fixes THIS
+      place here.
+      No coordinates. A revision in a frame you have already described needs no new
+      description.
+    parameters:
+      type: object
+      properties:
+        keypoint_id:
+          type: string
+          description: The keypoint, by id (`k4`) or name.
+        frame_id:
+          type: string
+          description: The frame you are describing and will pick in.
+        appearance:
+          type: string
+          description: >-
+            What in this image fixes the place: the bend, the junction of two segments, the end
+            of the part, or the course of the structure -- not a change of color or covering.
+        where:
+          type: string
+          description: Where in this image it is, in words -- e.g. "lower left, just above the paw".
+      required: [keypoint_id, frame_id, appearance, where]
+      additionalProperties: false
+
+  - name: pick
+    description: |
+      Fix a pixel for a keypoint, in a frame you have been shown: the photograph or a crop of
+      it. Only after `describe_target` in that frame.
+
+      A pick on the photograph fixes the pixel, and the pixel is the answer when you `place`.
+      **The answer is always a photograph pick**, for a hidden joint too: pick it on the
+      photograph where your deduction puts it.
+
+      The reply prints the pick as it now stands. A photograph pick is what you commit with
+      `place`, or revise by picking again.
+    parameters:
+      type: object
+      properties:
+        keypoint_id:
+          type: string
+          description: The keypoint this pick is for; it must have been described in this frame.
+        frame_id:
+          type: string
+          description: The frame the pixel is in.
+        u:
+          type: number
+          description: Pixels from the left edge of that frame.
+        v:
+          type: number
+          description: Pixels from the top edge of that frame.
+      required: [keypoint_id, frame_id, u, v]
+      additionalProperties: false
+
+  - name: place
+    description: |
+      Commit the keypoint's pick. The pixel you picked is the answer, as picked. Your `status`
+      and `basis` stand.
+
+      The reply says where the point falls in the photograph. Calling this for a keypoint
+      already placed moves it; the next pick then starts a new one.
+
+      **Where a joint's point goes**: on the limb's centerline, where the two segments meet --
+      where their axes cross when the limb is bent, where one segment ends and the next begins
+      when it is straight. The bend, crease or bony point on the
+      surface is how the joint is found; the point goes inside, not on the feature: not at the
+      outer tip of a bend, not where the next segment broadens, but where the segments meet on
+      the centerline. A node of the column is the exception: along the trunk it goes
+      between the back and the body cavity, nearer the back than the belly, on any body, a
+      swimming one included, not on the body's centerline; through a neck or a tail, on its
+      centerline. An appendage's base is the middle of where it meets
+      the body; where it meets the body along a line, as a dorsal or anal fin does, the front
+      end of that line.
+
+      `observed` means you saw the place in the photograph. `inferred` means you could not see
+      it and deduced where it is from evidence the photograph gives, by a step you can state:
+      `basis` names the kind of evidence, `why` the evidence and the step. `child`, a visible
+      part further out along the same limb -- the joint lies along that part's direction
+      beyond whatever hides it, by its pair's length on the other side, allowing for
+      foreshortening, not at the edge where the part disappears; `symmetry`, the matching point on
+      the other side;
+      `stance`, the pose -- the posture or gait the visible limbs show, which can fix a limb
+      the photograph hides entire when it leaves that limb one pose; `surface`, a bony landmark
+      or a change of contour on the visible surface; `between`, a hidden joint bracketed by the
+      placed joints on either side of it along the same chain. Any joint may be deduced this
+      way, near or far, hidden by the body or by another limb. A deduction is one step from
+      evidence any reader would find in the photograph, and it fixes a joint only when it
+      leaves the joint one place: evidence that allows several is not a basis, and the same
+      photograph gets the same deduction every time.
+    parameters:
+      type: object
+      properties:
+        keypoint_id:
+          type: string
+          description: The keypoint, by id or name; the one you picked.
+        status:
+          type: string
+          enum: [observed, inferred]
+          description: Whether the place was seen in the photograph or inferred.
+        why:
+          type: string
+          description: One sentence on what settled the place; for an inferred point, the evidence in the photograph and the step from it.
+        basis:
+          type: string
+          enum: [child, symmetry, stance, surface, between]
+          description: For an inferred point, the kind of evidence it was deduced from; ignored for an observed one.
+      required: [keypoint_id, status, why]
+      additionalProperties: false

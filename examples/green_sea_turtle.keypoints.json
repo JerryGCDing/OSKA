@@ -1,0 +1,69 @@
+{
+ "keypoints": [
+  {
+   "name": "skull_front",
+   "def": "The tip of the beak."
+  },
+  {
+   "name": "skull_base",
+   "def": "The joint between the skull and the neck, on the midline at the back of the skull."
+  },
+  {
+   "name": "neck_base",
+   "def": "Where the neck meets the trunk, on the spine between the shoulders."
+  },
+  {
+   "name": "pelvis",
+   "def": "The point on the spine level with the hip joints."
+  },
+  {
+   "name": "tail_base",
+   "def": "Where the tail leaves the trunk."
+  },
+  {
+   "name": "tail_tip",
+   "def": "The far end of the tail."
+  },
+  {
+   "name": "left_flipper_base",
+   "def": "The midpoint of the front flipper's junction with the body."
+  },
+  {
+   "name": "right_flipper_base",
+   "def": "The midpoint of the front flipper's junction with the body."
+  },
+  {
+   "name": "left_hind_flipper_base",
+   "def": "The midpoint of the hind flipper's junction with the body."
+  },
+  {
+   "name": "right_hind_flipper_base",
+   "def": "The midpoint of the hind flipper's junction with the body."
+  },
+  {
+   "name": "left_flipper_tip",
+   "def": "The front flipper's farthest point."
+  },
+  {
+   "name": "right_flipper_tip",
+   "def": "The front flipper's farthest point."
+  },
+  {
+   "name": "left_hind_flipper_tip",
+   "def": "The hind flipper's farthest point."
+  },
+  {
+   "name": "right_hind_flipper_tip",
+   "def": "The hind flipper's farthest point."
+  }
+ ],
+ "conventions": [
+  "Joint: the center of the joint, inside the body, not a point on the skin.",
+  "Terminal: the farthest point of a part that has no joint beyond it (a wing tip). The head's front, the tail tip and the fin tips are defined per class.",
+  "A limb ends at its last joint, the hoof or paw joint; toes, claws and hoof tips beyond it are not marked.",
+  "Left and right are the animal's own.",
+  "Samples (neck_k, spine_k, tail_k, trunk_k) are points along a chain that bends continuously (the spine where the vertebrae are, dorsal to the body cavity), numbered from the head or the base; they are compared as curves, so their number is free.",
+  "Not marked: eyes, ears, nose, mouth, whiskers; horns, antlers and tusks.",
+  "One animal: points go on the benchmark animal only, never on another animal in the image."
+ ]
+}

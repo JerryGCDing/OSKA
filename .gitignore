@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+
+# datasets, VerteSkel included: distributed separately; only data/README.md is tracked
+data/*
+!data/README.md
+
+# run outputs, the reconstruction cache, external checkouts
+runs/
+tmp/
+third_party/

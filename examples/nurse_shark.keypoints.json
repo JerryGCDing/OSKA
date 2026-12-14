@@ -1,0 +1,89 @@
+{
+ "keypoints": [
+  {
+   "name": "skull_front",
+   "def": "The skull's front end, opposite the skull base; not the soft nose or lips."
+  },
+  {
+   "name": "skull_base",
+   "def": "The joint between the skull and the spine, on the midline at the back of the skull."
+  },
+  {
+   "name": "tail_tip",
+   "def": "Where the caudal fin begins, at the end of the tail stock."
+  },
+  {
+   "name": "left_pectoral_fin_base",
+   "def": "The midpoint of the fin's attachment to the body."
+  },
+  {
+   "name": "right_pectoral_fin_base",
+   "def": "The midpoint of the fin's attachment to the body."
+  },
+  {
+   "name": "left_pelvic_fin_base",
+   "def": "The midpoint of the fin's attachment to the body."
+  },
+  {
+   "name": "right_pelvic_fin_base",
+   "def": "The midpoint of the fin's attachment to the body."
+  },
+  {
+   "name": "dorsal_fin_base",
+   "def": "The front end of the fin's attachment line; where there are two dorsal fins, the first (front) one."
+  },
+  {
+   "name": "anal_fin_base",
+   "def": "The front end of the anal fin's attachment line."
+  },
+  {
+   "name": "left_pectoral_fin_tip",
+   "def": "The fin's tip where it has one (a pointed or lobed fin); otherwise the middle of its free edge."
+  },
+  {
+   "name": "right_pectoral_fin_tip",
+   "def": "The fin's tip where it has one (a pointed or lobed fin); otherwise the middle of its free edge."
+  },
+  {
+   "name": "left_pelvic_fin_tip",
+   "def": "The fin's tip where it has one (a pointed or lobed fin); otherwise the middle of its free edge."
+  },
+  {
+   "name": "right_pelvic_fin_tip",
+   "def": "The fin's tip where it has one (a pointed or lobed fin); otherwise the middle of its free edge."
+  },
+  {
+   "name": "dorsal_fin_tip",
+   "def": "The fin's tip where it has one (a pointed or lobed fin); otherwise the middle of its free edge."
+  },
+  {
+   "name": "anal_fin_tip",
+   "def": "The fin's tip where it has one (a pointed or lobed fin); otherwise the middle of its free edge."
+  },
+  {
+   "name": "tail_fin_upper_tip",
+   "def": "The end of the caudal fin's upper lobe, on a tail fin split into two lobes."
+  },
+  {
+   "name": "tail_fin_lower_tip",
+   "def": "The end of the caudal fin's lower lobe, on a tail fin split into two lobes."
+  },
+  {
+   "name": "second_dorsal_fin_base",
+   "def": "The front end of the second dorsal fin's attachment line (the dorsal fin behind the first)."
+  },
+  {
+   "name": "second_dorsal_fin_tip",
+   "def": "The second dorsal fin's tip where it has one; otherwise the middle of its free edge."
+  }
+ ],
+ "conventions": [
+  "Joint: the center of the joint, inside the body, not a point on the skin.",
+  "Terminal: the farthest point of a part that has no joint beyond it (a wing tip). The head's front, the tail tip and the fin tips are defined per class.",
+  "A limb ends at its last joint, the hoof or paw joint; toes, claws and hoof tips beyond it are not marked.",
+  "Left and right are the animal's own.",
+  "Samples (neck_k, spine_k, tail_k, trunk_k) are points along a chain that bends continuously (the spine where the vertebrae are, dorsal to the body cavity), numbered from the head or the base; they are compared as curves, so their number is free.",
+  "Not marked: eyes, ears, nose, mouth, whiskers; horns, antlers and tusks.",
+  "One animal: points go on the benchmark animal only, never on another animal in the image."
+ ]
+}
