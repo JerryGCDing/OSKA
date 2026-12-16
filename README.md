@@ -1,6 +1,6 @@
 <div align="center">
 <h1>OSKA: Open-Schema Skeleton Construction for Diverse Animal Anatomy</h1>
-<img src="https://img.shields.io/badge/arXiv-coming%20soon-b31b1b" alt="arXiv">
+<a href="https://arxiv.org/abs/2612.25136"><img src="https://img.shields.io/badge/arXiv-2612.25136-b31b1b" alt="arXiv"></a>
 <a href="https://jerrygcding.github.io/oska/"><img src="https://img.shields.io/badge/Project-Page-orange" alt="Project Page"></a>
 <a href="https://huggingface.co/datasets/GCaesar/VerteSkel"><img src="https://img.shields.io/badge/Benchmark-VerteSkel-yellow?logo=huggingface" alt="Benchmark"></a>
 
@@ -11,6 +11,7 @@
 </div>
 
 ## 📢 Updates
+* **[2026-12-15]** Paper released on [arXiv](https://arxiv.org/abs/2612.25136).
 * **[2026-12-14]** Code released.
 
 ## 📝 To-Do List
@@ -147,6 +148,7 @@ If you find this repository useful in your research, please consider giving a st
 @article{ding2026oska,
   title={OSKA: Open-Schema Skeleton Construction for Diverse Animal Anatomy},
   author={Ding, Tianye and Huang, Qixing and Pavlakos, Georgios},
+  journal={arXiv preprint arXiv:2612.25136},
   year={2026}
 }
 ```
